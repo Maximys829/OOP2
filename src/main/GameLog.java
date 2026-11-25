@@ -42,6 +42,13 @@ public class GameLog {
             System.out.println(s);
         }
     }
+    public List<String> getLines() {
+         List<String> list = new ArrayList<>();
+         for (GameLogString s : log) {
+             list.add(s.getLog());
+         }
+         return list;
+    }
 }
 class GameLogString{
     private String log;

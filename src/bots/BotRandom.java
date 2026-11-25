@@ -1,7 +1,7 @@
 package bots;
 
 import main.Player;
-import main.Status;
+import Recordings.Status;
 
 import java.util.ArrayList;
 import java.util.Arrays;

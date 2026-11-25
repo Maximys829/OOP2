@@ -1,5 +1,7 @@
 package main;
 
+import Recordings.Status;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,16 +29,6 @@ public abstract class Player {
         this.statuses = statuses;
     }
 
-    public void updateStatuses(RecordsObj records) {
-        for (Status status : statuses) {
-            for (RecordObj record : records.getDeathRecords()) {
-                if(record.getPlayer1().equals(status.getName())) {
-                    status.setAlive(false);
-                }
-            }
-        }
-
-    }
 
     public void updateSuspicion(Status st) {
         st.setSuspicion(st.getSuspicion());

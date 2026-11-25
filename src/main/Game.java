@@ -1,6 +1,9 @@
 package main;
 
+import Recordings.GameStatementBoard;
+import Recordings.Status;
 import bots.BotRandom;
+import bots.BotSimple;
 import bots.BotTest;
 
 import java.io.IOException;
@@ -15,9 +18,11 @@ public class Game {
     private List<String> wakeOrder = new ArrayList<>();
     private List<PlayerWrapper> playersWrappers;
     private List<Player> players;
+    private List<String> alivePlayers = new ArrayList<>();
     private Cond cond = new Cond();
-    private RecordsObj records = new RecordsObj();
     private int dayCnt = 1;
+    private static final int MAX_DISCUSSION_PASSES = 3;
+    private final GameStatementBoard board = new GameStatementBoard();
     private Path pathConfig = Path.of("src/config/gameConfig.txt");
     private Path pathWakeOrder = Path.of("src/config/gameWakeOrder.txt");
     private Scanner scanner = new Scanner(pathConfig);
@@ -31,7 +36,7 @@ public class Game {
             String roleS = scanner.next();
             for (int i = 0; i < n; i++) {
                 Role role = Role.parseRole(roleS);
-                Player p1 = new BotRandom("Player", roleS, role.getAlignment(), seed);
+                Player p1 = new BotRandom("Player", roleS, role.getAlignment(), (long) random.nextInt(100));
                 role.setPlayer(p1);
                 role.setPlayerGameStatus(new PlayerGameStatus(p1));
                 PlayerWrapper pw = new PlayerWrapper(p1, role);
@@ -43,6 +48,7 @@ public class Game {
         for (int i = 0; i < cnt; i++) {
             playersWrappers.get(i).getPlayer().setName("Player_" + i);
             players.add(playersWrappers.get(i).getPlayer());
+            alivePlayers.add("Player_" + i);
         }
         for (int i = 0; i < cnt; i++) {
             Player p1 = playersWrappers.get(i).getPlayer();
@@ -64,14 +70,22 @@ public class Game {
         this.playersWrappers = playersWrappers;
         scanner.close();
         scanner = new Scanner(pathWakeOrder);
-        while (scanner.hasNext()) {
-            String roleS = scanner.next();
-            wakeOrder.add(roleS);
-        }
+        while (scanner.hasNext()) wakeOrder.add(scanner.next());
         this.cnt = playersWrappers.size();
         players = new ArrayList<>();
-        for (int i = 0; i < cnt; i++) {
-            players.add(playersWrappers.get(i).getPlayer());
+        alivePlayers = new ArrayList<>();
+        for (PlayerWrapper pw : playersWrappers) {
+            players.add(pw.getPlayer());
+            alivePlayers.add(pw.getPlayer().getName());
+            List<Status> statuses1 = new ArrayList<>();
+            for (PlayerWrapper other : playersWrappers) {
+                statuses1.add(new Status(0, other.getPlayer().getName()));
+            }
+            pw.getPlayer().setStatuses(statuses1);
+            if (pw.getPlayer() instanceof BotSimple bp) {
+                bp.initOpinions(playersWrappers.stream()
+                        .map(w -> w.getPlayer().getName()).toList());
+            }
         }
     }
 
@@ -101,7 +115,7 @@ public class Game {
                     break;
                 case "nominations":
                     nominations();
-                    System.out.println(dayCnt + " noms ended");
+                    //System.out.println(dayCnt + " noms ended");
                     registerDeaths();
                     break;
                 case "night":
@@ -110,7 +124,7 @@ public class Game {
                     }
                     night();
                     gameLog.addLog("Ended day " + dayCnt);
-                    printTable();
+                    //printTable();
                     dayCnt++;
                     registerDeaths();
                     break;
@@ -121,6 +135,7 @@ public class Game {
             updateStatuses();
             cond.advanceDay();
         }
+        //System.out.println("END");
         //gameLog.printLog();
 //        for (PlayerWrapper p : playersWrappers) {
 //            System.out.println(p.getPlayer().getName());
@@ -130,9 +145,33 @@ public class Game {
     }
 
     public void morning() {
+        // 1) рутинные действия статусов (сброс флагов и т.п.)
         for (PlayerWrapper playerWrapper : playersWrappers) {
             playerWrapper.getPlayerGameStatus().morningRoutine();
-            playerWrapper.getPlayer().makeAccusations();
+        }
+
+        // 2) обсуждение в порядке стола: несколько проходов
+        for (int pass = 0; pass < MAX_DISCUSSION_PASSES; pass++) {
+            // обновим раунд у ботов — для корректной фильтрации по раундам
+            for (PlayerWrapper playerWrapper : playersWrappers) {
+                if (playerWrapper.getPlayer() instanceof BotSimple bp) {
+                    bp.setCurrentRound(dayCnt);
+                }
+            }
+
+            for (PlayerWrapper playerWrapper : playersWrappers) {
+                if (!playerWrapper.getPlayerGameStatus().isAlive()) {
+                    continue;
+                }
+                if (playerWrapper.getPlayer() instanceof BotSimple bp) {
+                    // заявление делает сам бот, читая свежую доску
+                    bp.discuss(alivePlayers);
+                } else {
+                    // fallback для старых ботов
+                    playerWrapper.getPlayer().makeAccusations();
+                }
+            }
+            gameLog.addLog("Discussion pass " + (pass + 1) + " ended");
         }
     }
 
@@ -146,7 +185,6 @@ public class Game {
             for (Player nominatedPlayer : nominated) {
                 if (!nominatedPlayers.contains(nominatedPlayer)) {
                     nominatedPlayers.add(nominatedPlayer);
-                    records.addRecord("nomination", player.getPlayer().getName(), 0, nominatedPlayer.getName());
                 }
             }
         }
@@ -159,26 +197,24 @@ public class Game {
             votes = getVotesOn(drawed);
             drawed = getMaxedNominated(votes);
             if (drawed.size() > 1) {
-                records.addRecord("draw", "None", 0, "None");
                 gameLog.addLog("Draw between " + drawed.toString());
             } else {
                 getPlayerWrapper(drawed.getFirst()).getPlayerGameStatus().kill();
                 if (drawed.getFirst().getRole().equals("Don")) {
                     changeDon();
                 }
-                gameLog.addLog("Executed " + drawed.toString());
+                gameLog.addLog("Executed " + drawed.getFirst().getName());
             }
         } else if (drawed.size() == 1) {
             getPlayerWrapper(drawed.getFirst()).getPlayerGameStatus().kill();
             if (drawed.getFirst().getRole().equals("Don")) {
                 changeDon();
             }
-            records.addRecord("execution", "None", 0, drawed.getFirst().getName());
             gameLog.addLog("Executed " + drawed.getFirst().getName());
         } else {
-            records.addRecord("no executions", "None", 0, "None");
             gameLog.addLog("No nominations");
         }
+        //System.out.println(votes.toString());
     }
 
     public HashMap<Player, Integer> getVotesOn(List<Player> nominatedPlayers) {
@@ -203,7 +239,7 @@ public class Game {
             }
             votes.put(attacked, votes.get(attacked) + 1);
         }
-        System.out.println(votes);
+        //System.out.println(votes);
         return votes;
     }
 
@@ -224,16 +260,26 @@ public class Game {
     }
 
     public void night() {
+        List<String> alive = alivePlayers;
+        // 1) сбрасываем прошлую цель и отдаём ботам снимок живых
+        for (PlayerWrapper pw : playersWrappers) {
+            if (pw.getPlayer() instanceof BotSimple bp) {
+                bp.setCurrentRound(dayCnt);
+                bp.setAliveSnapshot(alive);
+                bp.resetRoleUsed();          // чтобы getRoleUsed() пересчитал цель заново
+            }
+        }
+
+        // 2) роли активируются в порядке пробуждения;
+        //    getTargetPlayerWrapper() → player.getRoleUsed() → стратегия выберет цель
         for (String roleS : wakeOrder) {
-            for (PlayerWrapper playerWrapper : playersWrappers) {
-                if (playerWrapper.getPlayer().getRole().equals(roleS)) {
-                    playerWrapper.getRole().tryToActivateRole(playersWrappers, gameLog);
+            for (PlayerWrapper pw : playersWrappers) {
+                if (pw.getPlayer().getRole().equals(roleS)) {
+                    pw.getRole().tryToActivateRole(playersWrappers, gameLog);
                 }
             }
         }
-        if (roleIsDead("Don")) {
-            changeDon();
-        }
+        if (roleIsDead("Don")) changeDon();
     }
 
     public void firstNight() {
@@ -245,16 +291,27 @@ public class Game {
                 evilPlayers.add(playerWrapper.getPlayer());
             }
         }
-        System.out.println(s);
+        //System.out.println(s);
+        List<String> evilNames = evilPlayers.stream().map(Player::getName).toList();
         for (Player player : evilPlayers) {
             player.getRoleUsed(s.toString());
+            if (player instanceof BotSimple bp) {
+                bp.setTeammates(evilNames);
+            }
         }
 
     }
 
     public void updateStatuses() {
-        for (Player player : players) {
-            player.updateStatuses(records);
+        for (PlayerWrapper pw : playersWrappers) {
+            for (PlayerWrapper other : playersWrappers) {
+                Status st = pw.getPlayer().getStatuses().stream()
+                        .filter(s -> s.getName().equals(other.getPlayer().getName()))
+                        .findFirst().orElse(null);
+                if (st != null) {
+                    st.setAlive(other.getPlayerGameStatus().isAlive());
+                }
+            }
         }
     }
 
@@ -295,9 +352,7 @@ public class Game {
     public void registerDeaths() {
         for (PlayerWrapper playerWrapper : playersWrappers) {
             if (!playerWrapper.getPlayer().isAlive()) {
-                if (!records.playerIsDead(playerWrapper.getPlayer().getName())) {
-                    records.addRecord("death", playerWrapper.getPlayer().getName(), 0, "");
-                }
+                alivePlayers.remove(playerWrapper.getPlayer().getName());
             }
         }
     }
@@ -362,6 +417,15 @@ public class Game {
         }
         return false;
     }
+    private String seriesName = "default";
+
+    public void setSeriesName(String s) { this.seriesName = s; }
+    public String getSeriesName() { return seriesName; }
+    public void setSeed(long s) { this.seed = s; this.random = new Random(s); }
+    public GameLog getGameLog() { return gameLog; }
+    public boolean isGoodWin() { return goodWin; }
+    public int getDayCnt() { return dayCnt; }
+    public List<PlayerWrapper> getPlayersWrappers() { return playersWrappers; }
 }
 
 class Cond {
