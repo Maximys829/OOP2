@@ -5,116 +5,237 @@ import bots.RandomBotFactory;
 import main.*;
 
 import java.io.IOException;
+import java.util.*;
+
+
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
 public class Main {
 
-    public static void main(String[] args) throws IOException {
-        final int SERIES_COUNT = 5;        // 10 серий
-        final int GAMES_PER_SERIES = 2000;  // по 1000 партий
+    public static void main(String[] args) {
+        List<SeriesResult> allSeries;
+        try {
+            allSeries = runAll();
+        } catch (IOException e) {
+            System.out.println("[ошибка] не удалось запустить симуляцию: " + e.getMessage());
+            return;
+        }
+
+        for (SeriesResult sr : allSeries) sr.stats().print();
+        StatsReport.compareByBotType(allSeries);
+
+        interactiveMenu(allSeries);
+    }
+
+    private static List<SeriesResult> runAll() throws IOException {
+        final int SERIES_COUNT = 10;
+        final int GAMES_PER_SERIES = 1000;
         final int MIN_N = 5, MAX_N = 14;
-
-        List<SeriesResult> allSeries = new ArrayList<>();
+        List<SeriesResult> all = new ArrayList<>();
         long seed = 1_000_000L;
-
-        // 10 серий по 1000 партий только с рандомными ботами
         for (int s = 0; s < SERIES_COUNT; s++) {
-            String name = "random_5_14_s" + s;
-            allSeries.add(Simulation.runSeries(
-                    name,
+            all.add(Simulation.runSeries("random_5_14_s" + s,
                     (n, sd) -> GameSetup.of(n, new RandomBotFactory()),
                     GAMES_PER_SERIES, MIN_N, MAX_N, seed));
             seed += 1_000_000L;
         }
-
-        // 10 серий по 1000 партий только с эвристическими ботами
         for (int s = 0; s < SERIES_COUNT; s++) {
-            String name = "heuristic_5_14_s" + s;
-            allSeries.add(Simulation.runSeries(
-                    name,
+            all.add(Simulation.runSeries("heuristic_5_14_s" + s,
                     (n, sd) -> GameSetup.of(n, new HeuristicBotFactory()),
                     GAMES_PER_SERIES, MIN_N, MAX_N, seed));
             seed += 1_000_000L;
         }
-
-        // Печатаем сводку по всем сериям
-        for (SeriesResult sr : allSeries) {
-            sr.stats().print();
-            System.out.println();
-        }
-        StatsReport.compareByBotType(allSeries);
-        // Интерактивное меню: просмотр логов и сортировка
-        interactiveMenu(allSeries);
-
+        return all;
     }
 
-    /** Меню: выбор серии, просмотр партии, сортировки, поиск "особенных". */
     private static void interactiveMenu(List<SeriesResult> allSeries) {
         Scanner in = new Scanner(System.in);
         while (true) {
-            System.out.println("\n=== Меню ===");
-            System.out.println("1) Показать серии");
-            System.out.println("2) Показать лог партии по номеру");
-            System.out.println("3) Сортировать партии серии");
-            System.out.println("4) Найти особенные партии");
-            System.out.println("0) Выход");
-            System.out.print("> ");
-            String cmd = in.nextLine().trim();
-            switch (cmd) {
-                case "1" -> {
-                    for (int i = 0; i < allSeries.size(); i++) {
-                        System.out.printf("%2d) %s%n", i, allSeries.get(i).seriesName());
+            System.out.println("""
+                    
+                    === Меню ===
+                    1) Список серий
+                    2) Статистика серии
+                    3) Сортировать партии серии
+                    4) Найти особенные партии
+                    5) Список ботов в партии
+                    6) Лог партии (общий)
+                    7) Лог партии от лица бота
+                    0) Выход""");
+            String cmd = SafeInput.readLine(in, "> ");
+            if (cmd == null) continue;
+
+            try {
+                switch (cmd) {
+                    case "1" -> listSeries(allSeries);
+                    case "2" -> {
+                        SeriesResult sr = SafeInput.pickSeries(in, allSeries);
+                        if (sr == null) break;
+                        sr.stats().print();
                     }
+                    case "3" -> {
+                        SeriesResult sr = SafeInput.pickSeries(in, allSeries);
+                        if (sr == null) break;
+                        sortMenu(in, sr);
+                    }
+                    case "4" -> {
+                        SeriesResult sr = SafeInput.pickSeries(in, allSeries);
+                        if (sr == null) break;
+                        filterMenu(in, sr);
+                    }
+                    case "5" -> {
+                        SeriesResult sr = SafeInput.pickSeries(in, allSeries);
+                        if (sr == null) break;
+                        showBots(in, sr);
+                    }
+                    case "6" -> {
+                        SeriesResult sr = SafeInput.pickSeries(in, allSeries);
+                        if (sr == null) break;
+                        showGameLog(in, sr);
+                    }
+                    case "7" -> {
+                        SeriesResult sr = SafeInput.pickSeries(in, allSeries);
+                        if (sr == null) break;
+                        showBotLog(in, sr);
+                    }
+                    case "0" -> { return; }
+                    default -> System.out.println("[ошибка] неизвестная команда '" + cmd + "', возврат в меню");
                 }
-                case "2" -> {
-                    SeriesResult sr = pickSeries(in, allSeries);
-                    System.out.print("game id: ");
-                    int id = Integer.parseInt(in.nextLine().trim());
-                    GameResult g = sr.byId(id);
-                    System.out.println(g.shortInfo());
-                    g.logLines().forEach(System.out::println);
-                }
-                case "3" -> {
-                    SeriesResult sr = pickSeries(in, allSeries);
-                    System.out.println("Сортировать по: 1) дням 2) числу игроков 3) победителю 4) id");
-                    String key = in.nextLine().trim();
-                    var sorted = switch (key) {
-                        case "1" -> sr.sortedBy(java.util.Comparator.comparingInt(GameResult::dayCnt));
-                        case "2" -> sr.sortedBy(java.util.Comparator.comparingInt(GameResult::playerCount));
-                        case "3" -> sr.sortedBy(java.util.Comparator.comparing(GameResult::goodWin));
-                        default  -> sr.sortedBy(java.util.Comparator.comparingInt(GameResult::gameId));
-                    };
-                    sorted.stream().limit(20).forEach(g -> System.out.println(g.shortInfo()));
-                    if (sorted.size() > 20) System.out.println("... (" + (sorted.size() - 20) + " more)");
-                }
-                case "4" -> {
-                    SeriesResult sr = pickSeries(in, allSeries);
-                    System.out.println("Особенные: 1) очень долгие (days>10) 2) очень быстрые (days<2) "
-                            + "3) победа зла при n<=6 4) победа добра при n>=12");
-                    String k = in.nextLine().trim();
-                    var found = switch (k) {
-                        case "1" -> sr.filter(g -> g.dayCnt() > 10);
-                        case "2" -> sr.filter(g -> g.dayCnt() < 2);
-                        case "3" -> sr.filter(g -> !g.goodWin() && g.playerCount() <= 6);
-                        case "4" -> sr.filter(g -> g.goodWin() && g.playerCount() >= 12);
-                        default  -> List.<GameResult>of();
-                    };
-                    System.out.println("Найдено: " + found.size());
-                    found.stream().limit(20).forEach(g -> System.out.println(g.shortInfo()));
-                }
-                case "0" -> { return; }
-                default -> System.out.println("?");
+            } catch (RuntimeException e) {
+                // страховка от любых непредвиденных ситуаций во внутренних методах
+                System.out.println("[ошибка] " + e.getClass().getSimpleName() + ": " + e.getMessage()
+                        + ", возврат в меню");
             }
         }
     }
 
-    private static SeriesResult pickSeries(Scanner in, List<SeriesResult> all) {
+    private static void listSeries(List<SeriesResult> all) {
+        if (all.isEmpty()) { System.out.println("[нет серий]"); return; }
         for (int i = 0; i < all.size(); i++) {
-            System.out.printf("%2d) %s%n", i, all.get(i).seriesName());
+            System.out.printf("%2d) %s (%d игр)%n", i,
+                    all.get(i).seriesName(), all.get(i).games().size());
         }
-        System.out.print("series #: ");
-        return all.get(Integer.parseInt(in.nextLine().trim()));
+    }
+
+    // ----- сортировки -----
+
+    private static void sortMenu(Scanner in, SeriesResult sr) {
+        System.out.println("""
+                Параметр:
+                  1) id
+                  2) дни
+                  3) число игроков
+                  4) победитель
+                  5) живых добрых
+                  6) живых злых
+                  7) seed
+                Порядок: a) прямой b) обратный""");
+        String p = SafeInput.readLine(in, "параметр: ");
+        if (p == null) return;
+        String o = SafeInput.readLine(in, "порядок (a/b): ");
+        if (o == null) return;
+        if (!o.equalsIgnoreCase("a") && !o.equalsIgnoreCase("b")) {
+            System.out.println("[ошибка] порядок должен быть a или b, возврат в меню");
+            return;
+        }
+        boolean desc = o.equalsIgnoreCase("b");
+
+        var cmp = switch (p) {
+            case "1" -> SortKeys.BY_ID;
+            case "2" -> SortKeys.BY_DAYS;
+            case "3" -> SortKeys.BY_PLAYERS;
+            case "4" -> SortKeys.BY_WINNER;
+            case "5" -> SortKeys.BY_ALIVE_GOOD;
+            case "6" -> SortKeys.BY_ALIVE_EVIL;
+            case "7" -> SortKeys.BY_SEED;
+            default  -> null;
+        };
+        if (cmp == null) {
+            System.out.println("[ошибка] неизвестный параметр '" + p + "', возврат в меню");
+            return;
+        }
+        var sorted = desc ? sr.sortedByDesc(cmp) : sr.sortedBy(cmp);
+        sorted.stream().limit(20).forEach(g -> System.out.println(g.shortInfo()));
+        if (sorted.size() > 20) System.out.println("... (" + (sorted.size() - 20) + " ещё)");
+    }
+
+    // ----- поиск "особенных" -----
+
+    private static void filterMenu(Scanner in, SeriesResult sr) {
+        System.out.println("""
+                Особенные:
+                  1) очень долгие (days>10)
+                  2) очень быстрые (days<2)
+                  3) победа зла при n<=6
+                  4) победа добра при n>=12
+                  5) без смертей добра
+                  6) без смертей зла""");
+        String k = SafeInput.readLine(in, "вариант: ");
+        if (k == null) return;
+        var found = switch (k) {
+            case "1" -> sr.filter(g -> g.dayCnt() > 10);
+            case "2" -> sr.filter(g -> g.dayCnt() < 2);
+            case "3" -> sr.filter(g -> !g.goodWin() && g.playerCount() <= 6);
+            case "4" -> sr.filter(g -> g.goodWin() && g.playerCount() >= 12);
+            case "5" -> sr.filter(g -> g.aliveGood() == 0);
+            case "6" -> sr.filter(g -> g.aliveEvil() == 0);
+            default  -> null;
+        };
+        if (found == null) {
+            System.out.println("[ошибка] неизвестный вариант '" + k + "', возврат в меню");
+            return;
+        }
+        System.out.println("найдено: " + found.size());
+        found.stream().limit(20).forEach(g -> System.out.println(g.shortInfo()));
+    }
+
+    // ----- список ботов -----
+
+    private static void showBots(Scanner in, SeriesResult sr) {
+        GameResult g = SafeInput.pickGame(in, sr);
+        if (g == null) return;
+        System.out.println(g.shortInfo());
+        System.out.println("боты в порядке стола:");
+        for (int i = 0; i < g.botNames().size(); i++) {
+            System.out.printf("  %2d) %s%n", i, g.botNames().get(i));
+        }
+    }
+
+    // ----- общий лог -----
+
+    private static void showGameLog(Scanner in, SeriesResult sr) {
+        GameResult g = SafeInput.pickGame(in, sr);
+        if (g == null) return;
+        System.out.println(g.shortInfo());
+        if (g.logLines().isEmpty()) {
+            System.out.println("(лог пуст)");
+        } else {
+            g.logLines().forEach(System.out::println);
+        }
+    }
+
+    // ----- лог от лица бота -----
+
+    private static void showBotLog(Scanner in, SeriesResult sr) {
+        GameResult g = SafeInput.pickGame(in, sr);
+        if (g == null) return;
+        System.out.println(g.shortInfo());
+        System.out.println("боты:");
+        for (String n : g.botNames()) System.out.println("  " + n +);
+        Integer name = Integer.valueOf(Objects.requireNonNull(SafeInput.readLine(in, "номер бота: ")));
+        if (name == null) return;
+        if (g.botNames().get(name) == null) {
+            System.out.println("[ошибка] в партии нет бота '" + name + "', возврат в меню");
+            return;
+        }
+        List<String> lines = g.logOf(g.botNames().get(name));
+        if (lines.isEmpty()) {
+            System.out.println("(пусто — у бота нет отдельных записей)");
+        } else {
+            lines.forEach(System.out::println);
+        }
     }
 }
