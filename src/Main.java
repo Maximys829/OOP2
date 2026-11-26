@@ -224,7 +224,7 @@ public class Main {
         if (g == null) return;
         System.out.println(g.shortInfo());
         System.out.println("боты:");
-        for (String n : g.botNames()) System.out.println("  " + n +);
+        for (String n : g.botNames()) System.out.println("  " + n );
         Integer name = Integer.valueOf(Objects.requireNonNull(SafeInput.readLine(in, "номер бота: ")));
         if (name == null) return;
         if (g.botNames().get(name) == null) {
