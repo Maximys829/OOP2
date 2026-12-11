@@ -145,14 +145,11 @@ public class Game {
     }
 
     public void morning() {
-        // 1) рутинные действия статусов (сброс флагов и т.п.)
         for (PlayerWrapper playerWrapper : playersWrappers) {
             playerWrapper.getPlayerGameStatus().morningRoutine();
         }
 
-        // 2) обсуждение в порядке стола: несколько проходов
         for (int pass = 0; pass < MAX_DISCUSSION_PASSES; pass++) {
-            // обновим раунд у ботов — для корректной фильтрации по раундам
             for (PlayerWrapper playerWrapper : playersWrappers) {
                 if (playerWrapper.getPlayer() instanceof BotSimple bp) {
                     bp.setCurrentRound(dayCnt);
