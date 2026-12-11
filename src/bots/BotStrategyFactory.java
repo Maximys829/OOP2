@@ -89,7 +89,6 @@ class DoctorStrategy implements BotStrategy {
 class DonStrategy implements BotStrategy {
     @Override
     public String chooseTarget(BotSimple self, List<String> alivePlayers) {
-        // убиваем наименее подозрительного не-сокомандника
         String target = null; double best = 2;
         for (String n : alivePlayers) {
             if (n.equals(self.getName()) || self.isTeammate(n)) continue;
@@ -102,7 +101,6 @@ class DonStrategy implements BotStrategy {
 
     @Override
     public void dayDiscussion(BotSimple self, List<String> alivePlayers) {
-        // мягко обвиняем не-сокомандника с наибольшим подозрением (но не своих)
         String victim = null;
         double worst = -2;
         for (String n : alivePlayers) {
@@ -115,7 +113,6 @@ class DonStrategy implements BotStrategy {
     }
     @Override
     public List<String> nominations(BotSimple self, List<String> alivePlayers) {
-        // номинируем не-сокомандника
         String target = null;
         double worst = -2;
         for (String n : alivePlayers) {
@@ -128,7 +125,6 @@ class DonStrategy implements BotStrategy {
     }
     @Override
     public String vote(BotSimple self, List<String> nominated) {
-        // голосуем против не-сокомандника с наименьшим подозрением (чтобы не выдать своих)
         String target = null;
         double best = 2;
         for (String n : nominated) {
@@ -138,20 +134,17 @@ class DonStrategy implements BotStrategy {
             if (st == null) continue;
             if (st.getSuspicion() < best) { best = st.getSuspicion(); target = n; }
         }
-        // если в номинантах только свои — воздержимся (вернём null → Game возьмёт последнего)
         return target;
     }
 }
 class ComissarStrategy implements BotStrategy {
     @Override
     public String chooseTarget(BotSimple self, List<String> alivePlayers) {
-        // проверяем самого подозрительного
         return self.pickVoteTarget(alivePlayers);
     }
     @Override
     public void dayDiscussion(BotSimple self, List<String> alivePlayers) {
         self.claimRole();
-        // публикуем последнюю проверку
         String checked = self.getChoice();
         String alignment = self.getRoleUsedInfo();
         if (checked != null) {
@@ -160,12 +153,10 @@ class ComissarStrategy implements BotStrategy {
                 self.claimAlignment(checked, alignment);
             }
         }
-        // 1) публикуем все известные проверки
         for (var e : self.getKnownAlignments().entrySet()) {
             self.claimAlignment(e.getKey(), e.getValue());
         }
 
-        // 2) обвиняем всех известных злых, кто ещё жив
         for (var e : self.getKnownAlignments().entrySet()) {
             if (!"evil".equalsIgnoreCase(e.getValue())) continue;
             if (!alivePlayers.contains(e.getKey())) continue;
@@ -173,7 +164,6 @@ class ComissarStrategy implements BotStrategy {
             self.nominate(e.getKey());
         }
 
-        // 3) защищаем всех известных синих
         for (var e : self.getKnownAlignments().entrySet()) {
             if (!"good".equalsIgnoreCase(e.getValue())) continue;
             if (!alivePlayers.contains(e.getKey())) continue;
@@ -189,7 +179,6 @@ class EvilStrategy implements BotStrategy {
     @Override public String chooseTarget(BotSimple self, List<String> alive) { return null; }
     @Override
     public void dayDiscussion(BotSimple self, List<String> alivePlayers) {
-        // имитируем активного мирного: обвиняем не-сокомандника
         String victim = null;
         double worst = -2;
         for (String n : alivePlayers) {
@@ -203,7 +192,6 @@ class EvilStrategy implements BotStrategy {
 
     @Override
     public String vote(BotSimple self, List<String> nominated) {
-        // голосуем против не-сокомандника
         String target = null; double best = 2;
         for (String n : nominated) {
             if (self.isTeammate(n) || n.equals(self.getName())) continue;
