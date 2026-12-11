@@ -164,10 +164,8 @@ public class Game {
                     continue;
                 }
                 if (playerWrapper.getPlayer() instanceof BotSimple bp) {
-                    // заявление делает сам бот, читая свежую доску
                     bp.discuss(alivePlayers);
                 } else {
-                    // fallback для старых ботов
                     playerWrapper.getPlayer().makeAccusations();
                 }
             }
@@ -261,17 +259,14 @@ public class Game {
 
     public void night() {
         List<String> alive = alivePlayers;
-        // 1) сбрасываем прошлую цель и отдаём ботам снимок живых
         for (PlayerWrapper pw : playersWrappers) {
             if (pw.getPlayer() instanceof BotSimple bp) {
                 bp.setCurrentRound(dayCnt);
                 bp.setAliveSnapshot(alive);
-                bp.resetRoleUsed();          // чтобы getRoleUsed() пересчитал цель заново
+                bp.resetRoleUsed();
             }
         }
 
-        // 2) роли активируются в порядке пробуждения;
-        //    getTargetPlayerWrapper() → player.getRoleUsed() → стратегия выберет цель
         for (String roleS : wakeOrder) {
             for (PlayerWrapper pw : playersWrappers) {
                 if (pw.getPlayer().getRole().equals(roleS)) {

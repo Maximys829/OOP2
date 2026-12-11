@@ -19,7 +19,7 @@ public final class SafeInput {
     }
 
     /** Прочитать int в диапазоне [min, max]. */
-    static Integer readInt(Scanner in, String prompt, int min, int max) {
+    public static Integer readInt(Scanner in, String prompt, int min, int max) {
         String s = readLine(in, prompt);
         if (s == null) return null;
         int v;

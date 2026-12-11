@@ -1,5 +1,6 @@
 import java.io.IOException;
 
+import Recordings.BotInfo;
 import bots.HeuristicBotFactory;
 import bots.RandomBotFactory;
 import main.*;
@@ -31,8 +32,8 @@ public class Main {
     }
 
     private static List<SeriesResult> runAll() throws IOException {
-        final int SERIES_COUNT = 10;
-        final int GAMES_PER_SERIES = 1000;
+        final int SERIES_COUNT = 5;
+        final int GAMES_PER_SERIES = 2000;
         final int MIN_N = 5, MAX_N = 14;
         List<SeriesResult> all = new ArrayList<>();
         long seed = 1_000_000L;
@@ -105,7 +106,6 @@ public class Main {
                     default -> System.out.println("[ошибка] неизвестная команда '" + cmd + "', возврат в меню");
                 }
             } catch (RuntimeException e) {
-                // страховка от любых непредвиденных ситуаций во внутренних методах
                 System.out.println("[ошибка] " + e.getClass().getSimpleName() + ": " + e.getMessage()
                         + ", возврат в меню");
             }
@@ -119,8 +119,6 @@ public class Main {
                     all.get(i).seriesName(), all.get(i).games().size());
         }
     }
-
-    // ----- сортировки -----
 
     private static void sortMenu(Scanner in, SeriesResult sr) {
         System.out.println("""
@@ -162,8 +160,6 @@ public class Main {
         if (sorted.size() > 20) System.out.println("... (" + (sorted.size() - 20) + " ещё)");
     }
 
-    // ----- поиск "особенных" -----
-
     private static void filterMenu(Scanner in, SeriesResult sr) {
         System.out.println("""
                 Особенные:
@@ -192,24 +188,23 @@ public class Main {
         found.stream().limit(20).forEach(g -> System.out.println(g.shortInfo()));
     }
 
-    // ----- список ботов -----
-
     private static void showBots(Scanner in, SeriesResult sr) {
         GameResult g = SafeInput.pickGame(in, sr);
         if (g == null) return;
         System.out.println(g.shortInfo());
-        System.out.println("боты в порядке стола:");
-        for (int i = 0; i < g.botNames().size(); i++) {
-            System.out.printf("  %2d) %s%n", i, g.botNames().get(i));
+        System.out.println("боты в порядке стола (имя, роль, alignment):");
+        for (int i = 0; i < g.bots().size(); i++) {
+            System.out.printf("  %2d) %s%n", i, g.bots().get(i));
         }
     }
-
-    // ----- общий лог -----
 
     private static void showGameLog(Scanner in, SeriesResult sr) {
         GameResult g = SafeInput.pickGame(in, sr);
         if (g == null) return;
         System.out.println(g.shortInfo());
+        System.out.println("состав партии:");
+        g.bots().forEach(b -> System.out.println("  " + b));
+        System.out.println("--- лог партии ---");
         if (g.logLines().isEmpty()) {
             System.out.println("(лог пуст)");
         } else {
@@ -217,25 +212,28 @@ public class Main {
         }
     }
 
-    // ----- лог от лица бота -----
-
     private static void showBotLog(Scanner in, SeriesResult sr) {
         GameResult g = SafeInput.pickGame(in, sr);
         if (g == null) return;
         System.out.println(g.shortInfo());
-        System.out.println("боты:");
-        for (String n : g.botNames()) System.out.println("  " + n );
-        Integer name = Integer.valueOf(Objects.requireNonNull(SafeInput.readLine(in, "номер бота: ")));
-        if (name == null) return;
-        if (g.botNames().get(name) == null) {
-            System.out.println("[ошибка] в партии нет бота '" + name + "', возврат в меню");
+        System.out.println("боты (имя, роль, alignment):");
+        for (BotInfo b : g.bots()) System.out.println("  " + b);
+
+        Integer id = SafeInput.readInt(in, "номер бота: ", 0, g.playerCount());
+        if(id == null){
             return;
         }
-        List<String> lines = g.logOf(g.botNames().get(name));
+        BotInfo chosen = g.bots().get(id);
+
+        System.out.printf("--- лог бота %s (%s, %s) ---%n",
+                chosen.name(), chosen.role(), chosen.alignment());
+
+        List<String> lines = g.logOf(chosen.name());
         if (lines.isEmpty()) {
             System.out.println("(пусто — у бота нет отдельных записей)");
         } else {
             lines.forEach(System.out::println);
         }
     }
+
 }

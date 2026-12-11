@@ -23,7 +23,6 @@ public final class Simulation {
         List<GameResult> games = IntStream.range(0, count)
                 .parallel()
                 .mapToObj(i -> {
-                    // детерминированно выбираем n из [minN, maxN]
                     int n = minN + (i % (maxN - minN + 1));
                     long seed = baseSeed + i;
                     GameSetup setup = setupProvider.setup(n, seed);
@@ -33,7 +32,7 @@ public final class Simulation {
                         throw new RuntimeException(e);
                     }
                 })
-                .toList();   // для Java 16+; иначе .collect(Collectors.toList())
+                .toList();
         return new SeriesResult(seriesName, games);
     }
 

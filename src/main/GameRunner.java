@@ -1,6 +1,8 @@
 package main;
 
+import Recordings.BotInfo;
 import Recordings.GameStatementBoard;
+import bots.BotRandom;
 import bots.BotSimple;
 
 import java.io.IOException;
@@ -18,19 +20,16 @@ public final class GameRunner {
     public static GameResult runOne(int gameId, String seriesName,
                                     GameSetup setup, long seed) throws IOException {
         GameStatementBoard board = new GameStatementBoard();
-
         List<PlayerWrapper> wrappers = setup.botFactory()
                 .createBots(setup.playerCount(), setup.roles(), board, seed);
 
-        // переименовываем в Player_0..N и инициализируем мнения ботов
         for (int i = 0; i < wrappers.size(); i++) {
             wrappers.get(i).getPlayer().setName("Player_" + i);
         }
         for (PlayerWrapper pw : wrappers) {
             if (pw.getPlayer() instanceof BotSimple bp) {
                 bp.initOpinions(wrappers.stream()
-                        .map(w -> w.getPlayer().getName())
-                        .collect(Collectors.toList()));
+                        .map(w -> w.getPlayer().getName()).toList());
             }
         }
 
@@ -39,17 +38,17 @@ public final class GameRunner {
         game.setSeriesName(seriesName);
         game.play();
 
-        // собираем результат
         List<String> log = new ArrayList<>(game.getGameLog().getLines());
-        // список ботов в порядке стола
-        List<String> botNames = wrappers.stream().map(w -> w.getPlayer().getName()).toList();
+
+        List<BotInfo> bots = new ArrayList<>();
+        for (PlayerWrapper pw : wrappers) {
+            Player p = pw.getPlayer();
+            bots.add(new BotInfo(p.getName(), p.getRole(), p.getAlignment()));
+        }
+
         Map<String, List<String>> botLogs = new HashMap<>();
-        for (String name : botNames) {
-            String prefix = name + ":";
-            botLogs.put(name, log.stream()
-                    .filter(l -> l.startsWith(prefix))
-                    .map(l -> l.substring(prefix.length()).trim())
-                    .toList());
+        for (BotInfo b : bots) {
+            botLogs.put(b.name(), game.getGameLog().getLogForPlayer(b.name()));
         }
 
         return new GameResult(
@@ -57,7 +56,7 @@ public final class GameRunner {
                 setup.playerCount(), game.isGoodWin(), game.getDayCnt(),
                 game.aliveCounter() - game.aliveEvilCounter(),
                 game.aliveEvilCounter(),
-                log, botLogs, botNames, seed
+                log, botLogs, bots, seed
         );
     }
 }
