@@ -11,7 +11,7 @@ public class BotSimple extends Player {
     /** Подозрения по каждому игроку: имя -> Status. */
     private final Map<String, Status> opinions = new HashMap<>();
 
-    /** Ссылка на доску заявлений (только интерфейс!). */
+    /** Ссылка на доску заявлений (только интерфейс). */
     private final StatementBoard board;
 
     /** Как бот публикует заявления — делегируется движку. */
@@ -111,23 +111,19 @@ public class BotSimple extends Player {
     /** Простая эвристика: читаем все заявления и корректируем подозрения. */
     public void observeBoard() {
         for (Statement s : board.readAll()) {
-            if (s.getAuthor().equals(getName())) continue; // свои не считаем
+            if (s.getAuthor().equals(getName())) continue;
             switch (s.getType()) {
                 case CLAIM_ALIGNMENT:
-                    // если кто-то заявил alignment цели — слегка доверяем
                     if ("evil".equalsIgnoreCase(s.getPayload())) bump(s.getTarget(), +0.3);
                     if ("good".equalsIgnoreCase(s.getPayload())) bump(s.getTarget(), -0.2);
                     break;
                 case ACCUSE:
-                    // если автора считаем надёжным — верим обвинению
                     bump(s.getTarget(), +0.15 * trustWeight(s.getAuthor()));
                     break;
                 case DEFEND:
                     bump(s.getTarget(), -0.1 * trustWeight(s.getAuthor()));
                     break;
                 case CLAIM_ROLE:
-                    // заявление роли само по себе не меняет подозрение,
-                    // но запоминаем — вдруг роль конфликтует
                     break;
                 case NOMINATE:
                     bump(s.getTarget(), +0.05);
@@ -204,8 +200,6 @@ public class BotSimple extends Player {
 
     @Override
     public String getRoleUsed() {
-        // Если стратегия уже выбрала цель в этом раунде — не пересчитываем
-        // (tryToActivateRole может дёрнуть несколько раз)
         String chosen = strategy.chooseTarget(this, aliveNames());
         choice = chosen;
         if (chosen != null) {
@@ -256,7 +250,7 @@ public class BotSimple extends Player {
         }
         return bests.get(rand.nextInt(bests.size()));
     }
-    // в BotPlayer
+
     private final java.util.Set<String> teammates = new java.util.HashSet<>();
 
     /** Заполняется из firstNight(). */
@@ -264,7 +258,6 @@ public class BotSimple extends Player {
         teammates.clear();
         teammates.addAll(names);
         teammates.remove(getName());
-        // своим — сильное "доверие"
         for (String t : teammates) {
             Status st = opinions.get(t);
             if (st != null) st.setSuspicion(-1.0);
