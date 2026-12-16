@@ -32,11 +32,9 @@ public abstract class Player {
 
     public void updateSuspicion(Status st) {
         st.setSuspicion(st.getSuspicion());
-        //
     }
 
     public void makeAccusations() {
-        //
     }
 
     private Status getStatus(String name) {
@@ -84,7 +82,12 @@ public abstract class Player {
         return false;
     }
     @Override
+    public int hashCode(){
+        return name.hashCode();
+    }
+    @Override
     public String toString() {
         return name;
     }
+
 }

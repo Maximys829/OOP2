@@ -8,7 +8,6 @@ import main.Player;
 import java.util.*;
 
 public class BotSimple extends Player {
-
     /** Подозрения по каждому игроку: имя -> Status. */
     private final Map<String, Status> opinions = new HashMap<>();
 
@@ -21,9 +20,17 @@ public class BotSimple extends Player {
     private int currentRound = 0;
     private final BotStrategy strategy;
     private String choice;
-    private int lastNightDeaths = 0;                // сколько умерло прошлой ночью
-    private final Map<String, String> knownAlignments = new HashMap<>(); // кого проверил -> alignment
+    private int lastNightDeaths = 0;
+    private final Map<String, String> knownAlignments = new HashMap<>();
     private Random rand;
+    public BotSimple(String name, String role, String alignment,
+                                         StatementBoard board, StatementPublisher publisher, Long seed) {
+        super(name, role, alignment);
+        this.board = board;
+        this.publisher = publisher;
+        this.strategy = BotStrategyFactory.forRole(role);
+        this.rand = new Random(seed);
+    }
     public String getChoice() {
         return choice;
     }
@@ -61,14 +68,7 @@ public class BotSimple extends Player {
         void publish(Statement s);
     }
 
-    public BotSimple(String name, String role, String alignment,
-                     StatementBoard board, StatementPublisher publisher, Long seed) {
-        super(name, role, alignment);
-        this.board = board;
-        this.publisher = publisher;
-        this.strategy = BotStrategyFactory.forRole(role);
-        this.rand = new Random(seed);
-    }
+
 
     // ---------- Управление мнениями ----------
 

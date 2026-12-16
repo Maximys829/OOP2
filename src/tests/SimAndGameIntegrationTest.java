@@ -31,4 +31,18 @@ class SimulationAndGameIntegrationTest {
         }
         assertNotNull(g.logOf(g.bots().get(0).name())); // пусть даже пустой список
     }
+    @Test
+    void seriesRunIsDeterministicBySeed() throws IOException {
+        SeriesResult a = Simulation.runSeries("t",
+                (n, sd) -> GameSetup.of(n, new RandomBotFactory()),
+                200, 5, 9, 123L);
+        SeriesResult b = Simulation.runSeries("t",
+                (n, sd) -> GameSetup.of(n, new RandomBotFactory()),
+                200, 5, 9, 123L);
+        assertEquals(a.games().size(), b.games().size());
+        for (int i = 0; i < a.games().size(); i++) {
+            assertEquals(a.games().get(i).goodWin(), b.games().get(i).goodWin());
+            assertEquals(a.games().get(i).dayCnt(), b.games().get(i).dayCnt());
+        }
+    }
 }
