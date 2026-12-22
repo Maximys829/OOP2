@@ -94,7 +94,7 @@ class DonStrategy implements BotStrategy {
             if (n.equals(self.getName()) || self.isTeammate(n)) continue;
             Status st = self.opinionOf(n);
             if (st == null) continue;
-            if (st.getSuspicion() < best) { best = st.getSuspicion(); target = n; }
+            if (st.getSuspicion() < best) { best = st.getSuspicion(); target = n;}
         }
         return target;
     }

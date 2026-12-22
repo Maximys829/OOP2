@@ -1,15 +1,14 @@
 import java.io.IOException;
 
 import Recordings.BotInfo;
+import Recordings.StatsStorage;
 import bots.HeuristicBotFactory;
 import bots.RandomBotFactory;
 import main.*;
 
-import java.io.IOException;
 import java.util.*;
 
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -65,6 +64,9 @@ public class Main {
                     5) Список ботов в партии
                     6) Лог партии (общий)
                     7) Лог партии от лица бота
+                    8) Сохранить серию в json
+                    9) Загрузить серию из json
+                    10) Запустить серии из json
                     0) Выход""");
             String cmd = SafeInput.readLine(in, "> ");
             if (cmd == null) continue;
@@ -101,6 +103,42 @@ public class Main {
                         SeriesResult sr = SafeInput.pickSeries(in, allSeries);
                         if (sr == null) break;
                         showBotLog(in, sr);
+                    }
+                    case "8" -> {
+                        SeriesResult sr = SafeInput.pickSeries(in, allSeries);
+                        if (sr == null) break;
+                        String path = SafeInput.readLine(in, "файл для сохранения: ");
+                        if (path == null) break;
+                        try {
+                            StatsStorage.saveSeries(java.nio.file.Path.of(path), sr);
+                            System.out.println("сохранено: " + path);
+                        } catch (IOException e) {
+                            System.out.println("[ошибка] не удалось сохранить: " + e.getMessage());
+                        }
+                    }
+                    case "9" -> {
+                        String path = SafeInput.readLine(in, "файл для загрузки: ");
+                        if (path == null) break;
+                        try {
+                            SeriesResult sr = StatsStorage.loadSeries(java.nio.file.Path.of(path));
+                            allSeries.add(sr);
+                            System.out.println("загружено: " + sr.seriesName()
+                                    + " (" + sr.games().size() + " партий)");
+                        } catch (IOException e) {
+                            System.out.println("[ошибка] не удалось загрузить: " + e.getMessage());
+                        }
+                    }
+                    case "10" -> {
+                        String path = SafeInput.readLine(in, "файл с конфигами серий: ");
+                        if (path == null) break;
+                        try {
+                            var results = SimulationLauncher.runFromJson(java.nio.file.Path.of(path));
+                            allSeries.addAll(results);
+                            results.forEach(r -> r.stats().print());
+                            System.out.println("запущено серий: " + results.size());
+                        } catch (IOException | IllegalArgumentException e) {
+                            System.out.println("[ошибка] запуск из json: " + e.getMessage());
+                        }
                     }
                     case "0" -> { return; }
                     default -> System.out.println("[ошибка] неизвестная команда '" + cmd + "', возврат в меню");
