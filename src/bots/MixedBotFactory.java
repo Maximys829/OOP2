@@ -27,7 +27,6 @@ public class MixedBotFactory implements BotFactory {
     @Override
     public List<PlayerWrapper> createBots(int cnt, List<RoleSpec> roles,
                                           GameStatementBoard board, long seed) {
-        // простейшее разделение: половина ролей рандом, половина — эвристика
         List<RoleSpec> a = new ArrayList<>();
         List<RoleSpec> b = new ArrayList<>();
         for (RoleSpec s : roles) {

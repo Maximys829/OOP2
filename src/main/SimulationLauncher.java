@@ -33,7 +33,6 @@ public final class SimulationLauncher {
         if (ns.isEmpty()) throw new IllegalArgumentException(
                 "пустой список N для серии " + cfg.name());
 
-        // распределяем games по N-ам детерминированно
         int total = cfg.games();
         List<GameResult> games = new ArrayList<>(total);
         for (int i = 0; i < total; i++) {

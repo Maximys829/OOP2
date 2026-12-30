@@ -4,13 +4,13 @@ import java.util.List;
 
 /** Описание серии, загружаемое из JSON. */
 public record SeriesConfig(
-        String name,               // имя серии
-        String botFactory,         // "random" | "heuristic" | "mixed"
-        int games,                 // сколько партий
+        String name,
+        String botFactory,
+        int games,
         int minPlayers,
         int maxPlayers,
         long baseSeed,
-        List<Integer> playerCounts // опционально: явный список N (если задан — перекрывает min/max)
+        List<Integer> playerCounts
 ) {
     /** Нормализация: если задан playerCounts — берём из него, иначе min..max. */
     public List<Integer> resolvePlayerCounts() {
